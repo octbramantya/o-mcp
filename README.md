@@ -404,18 +404,26 @@ LWBP, Rp 34.4 M saved. Backup first: `logs/prod/graph_backup_pre067.20261111-165
 tariff tables in `logs/prod/tariffs_backup_pre067.20261111-165639.dump`, and 167's and 168's cost rows
 in `logs/prod/decs_167_168_pre068.20261111-165639.csv`.
 
-## Migration 069 (on dev since 2026-11-30; production pending)
+## Migration 069 (on production since 2026-11-30)
 
 Migration 069 registers two Schneider PM2220 meters commissioned on 2026-11-25 behind the gateway
 192.168.20.19 (`LV630_Office`, Modbus slave 105, on `OFFICE_2`; `LV630_EVCharger`, slave 104, on a new
 node `EV_CHARGER`), and adds the node type `EV_CHARGER` (LOAD; Brick `Electric_Vehicle_Charging_Station`,
 CLOSE). The migration inserts the devices into `public.devices` and reads their ids back by
-`device_code`, because production's ids are generated there and differ from dev's (dev: 175, 176).
-The new node hangs off `LVMDB_TF630` by `SUPPLY_LV`, category Utilities; both meters carry meter 106's
-eight quantities and map to tenant 3's `PLN_MAIN` (source 1; tenant 4 has its own under id 3). Everything
-starts 2026-11-25: the check solves October 2026 before and after and requires every sankey row unchanged.
-Dev has no telemetry after 2026-11-10, so the effect from 2026-11-25 (the `OFFICE_2` residual leaving
-`LVMDB_TF630`) is not yet measured.
+`device_code`, because production's ids are generated there and differ from dev's (dev 175 and 176,
+production 173 and 174). The new node hangs off `LVMDB_TF630` by `SUPPLY_LV`, category Utilities; both
+meters carry meter 106's eight quantities and map to tenant 3's `PLN_MAIN` (source 1; tenant 4 has its own
+under id 3). Everything starts 2026-11-25: the check solves October 2026 before and after and requires
+every sankey row unchanged.
+
+Applied on dev, then on production on 2026-11-30 with the same checks passing. **Open:** the migration
+only registers the meters. On 2026-11-30 production had no readings from devices 173 and 174 (meter 106
+reads), so the collector still has to be given 192.168.20.19, slaves 104 and 105; until then
+`OFFICE_2` and `EV_CHARGER` solve to 0 and `LVMDB_TF630`'s residual still holds them (4,964 kWh for 25 to
+29 November). Readings from 25 November to the first poll will not exist. Backup first:
+`logs/prod/graph_backup_pre069.20261130-110511.dump` (`graph`) and
+`logs/prod/devices_mappings_backup_pre069.20261130-110511.dump` (`public.devices` and
+`device_utility_mappings`; two dumps, since `pg_dump -n` with `-t` selects only the tables in the schema).
 
 ## Two rules worth not rediscovering
 
