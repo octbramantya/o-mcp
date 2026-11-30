@@ -23,7 +23,7 @@ files was rewritten, in both directions; nothing points at a stale location.
 | `reference/wtp-pid.xml` | the water P&ID (draw.io), source for the water graph |
 | `reference/graph_sankey_{assigned,categories,orphan}.csv` | category assignment and the orphan review export |
 | `reference/production_nodes.csv` | node → device → department mapping |
-| `migrations/` | every migration that touches the `graph` schema (and 068, the PV tariffs in `public`): `008–013`, `016–021`, `023–068`, plus `028_pre_solver_bodies.sql` (an undo helper, never run forward) and `rollback_graph.sql` |
+| `migrations/` | every migration that touches the `graph` schema (and 068 and 069, which also write `public`: the PV tariffs, two meters): `008–013`, `016–021`, `023–069`, plus `028_pre_solver_bodies.sql` (an undo helper, never run forward) and `rollback_graph.sql` |
 | `tools/dev_refresh.sh` | rebuilds the dev database from production: all structure, the data of `graph`, `public.devices`, `public.quantities`, `public.tenant_shift_periods`, the tariffs (`public.utility_sources`, `utility_rates`, `device_utility_mappings`, since 068), `frontend.tenant` (the rest of `frontend` as structure only), the roles' per-database settings, and optionally one window of telemetry and `daily_energy_cost_summary`, and up to 2 days of minute `telemetry_data` (`--raw`) |
 | `tools/migrate.sh` | applies migrations one at a time and records each in the target database's ledger, `graph.schema_migration`. See "Databases and migrations" |
 | `tools/gen_030.py` | renders migration 030 from `design/draft_load_types.csv`. Regenerate; never hand-edit the `.sql` |
@@ -403,6 +403,19 @@ Both applied on dev (refreshed with telemetry 2026-10-01 to 2026-11-10), then on
 LWBP, Rp 34.4 M saved. Backup first: `logs/prod/graph_backup_pre067.20261111-165639.dump`, the
 tariff tables in `logs/prod/tariffs_backup_pre067.20261111-165639.dump`, and 167's and 168's cost rows
 in `logs/prod/decs_167_168_pre068.20261111-165639.csv`.
+
+## Migration 069 (on dev since 2026-11-30; production pending)
+
+Migration 069 registers two Schneider PM2220 meters commissioned on 2026-11-25 behind the gateway
+192.168.20.19 (`LV630_Office`, Modbus slave 105, on `OFFICE_2`; `LV630_EVCharger`, slave 104, on a new
+node `EV_CHARGER`), and adds the node type `EV_CHARGER` (LOAD; Brick `Electric_Vehicle_Charging_Station`,
+CLOSE). The migration inserts the devices into `public.devices` and reads their ids back by
+`device_code`, because production's ids are generated there and differ from dev's (dev: 175, 176).
+The new node hangs off `LVMDB_TF630` by `SUPPLY_LV`, category Utilities; both meters carry meter 106's
+eight quantities and map to tenant 3's `PLN_MAIN` (source 1; tenant 4 has its own under id 3). Everything
+starts 2026-11-25: the check solves October 2026 before and after and requires every sankey row unchanged.
+Dev has no telemetry after 2026-11-10, so the effect from 2026-11-25 (the `OFFICE_2` residual leaving
+`LVMDB_TF630`) is not yet measured.
 
 ## Two rules worth not rediscovering
 
