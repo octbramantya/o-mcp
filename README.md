@@ -23,7 +23,7 @@ files was rewritten, in both directions; nothing points at a stale location.
 | `reference/wtp-pid.xml` | the water P&ID (draw.io), source for the water graph |
 | `reference/graph_sankey_{assigned,categories,orphan}.csv` | category assignment and the orphan review export |
 | `reference/production_nodes.csv` | node → device → department mapping |
-| `migrations/` | every migration that touches the `graph` schema (and 068 and 069, which also write `public`: the PV tariffs, two meters): `008–013`, `016–021`, `023–069`, plus `028_pre_solver_bodies.sql` (an undo helper, never run forward) and `rollback_graph.sql` |
+| `migrations/` | every migration that touches the `graph` schema (and 068 and 069, which also write `public`: the PV tariffs, two meters; 070 adds a view in a new schema, `pq`): `008–013`, `016–021`, `023–070`, plus `028_pre_solver_bodies.sql` (an undo helper, never run forward) and `rollback_graph.sql` |
 | `tools/dev_refresh.sh` | rebuilds the dev database from production: all structure, the data of `graph`, `public.devices`, `public.quantities`, `public.tenant_shift_periods`, the tariffs (`public.utility_sources`, `utility_rates`, `device_utility_mappings`, since 068), `frontend.tenant` (the rest of `frontend` as structure only), the roles' per-database settings, and optionally one window of telemetry and `daily_energy_cost_summary`, and up to 2 days of minute `telemetry_data` (`--raw`) |
 | `tools/migrate.sh` | applies migrations one at a time and records each in the target database's ledger, `graph.schema_migration`. See "Databases and migrations" |
 | `tools/gen_030.py` | renders migration 030 from `design/draft_load_types.csv`. Regenerate; never hand-edit the `.sql` |
@@ -424,6 +424,15 @@ reads), so the collector still has to be given 192.168.20.19, slaves 104 and 105
 `logs/prod/graph_backup_pre069.20261130-110511.dump` (`graph`) and
 `logs/prod/devices_mappings_backup_pre069.20261130-110511.dump` (`public.devices` and
 `device_utility_mappings`; two dumps, since `pg_dump -n` with `-t` selects only the tables in the schema).
+
+## Migration 070 (on production since 2026-12-07)
+
+Migration 070 adds the schema `pq` and `pq.v_kvarh_daily`, the daily and month-to-date reactive
+energy and PLN's reactive charge for `INCOMING_PLN`, for Grafana (from an outside draft that
+mirrors `pf_report.py`). It is read-only over `telemetry_15min_agg`; the kVArh rate (1,114.74) and
+the tenant are constants in the view, so a tariff change is a new migration. `grafReader` has
+SELECT. On dev it returns 43 days from 2026-09-30; on production 347 days from 2025-12-01. Applied on dev, then on
+production on 2026-12-07 with its checks passing. Backup first: `logs/prod/graph_backup_pre070.20261207-093343.dump`.
 
 ## Two rules worth not rediscovering
 
