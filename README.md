@@ -23,7 +23,7 @@ files was rewritten, in both directions; nothing points at a stale location.
 | `reference/wtp-pid.xml` | the water P&ID (draw.io), source for the water graph |
 | `reference/graph_sankey_{assigned,categories,orphan}.csv` | category assignment and the orphan review export |
 | `reference/production_nodes.csv` | node → device → department mapping |
-| `migrations/` | every migration that touches the `graph` schema (and 068 and 069, which also write `public`: the PV tariffs, two meters; 070 adds a view in a new schema, `pq`): `008–013`, `016–021`, `023–070`, plus `028_pre_solver_bodies.sql` (an undo helper, never run forward) and `rollback_graph.sql` |
+| `migrations/` | every migration that touches the `graph` schema (and 068 and 069, which also write `public`: the PV tariffs, two meters; 070 adds a view in a new schema, `pq`, and 071 five functions in it): `008–013`, `016–021`, `023–071`, plus `028_pre_solver_bodies.sql` (an undo helper, never run forward) and `rollback_graph.sql` |
 | `tools/dev_refresh.sh` | rebuilds the dev database from production: all structure, the data of `graph`, `public.devices`, `public.quantities`, `public.tenant_shift_periods`, the tariffs (`public.utility_sources`, `utility_rates`, `device_utility_mappings`, since 068), `frontend.tenant` (the rest of `frontend` as structure only), the roles' per-database settings, and optionally one window of telemetry and `daily_energy_cost_summary`, and up to 2 days of minute `telemetry_data` (`--raw`) |
 | `tools/migrate.sh` | applies migrations one at a time and records each in the target database's ledger, `graph.schema_migration`. See "Databases and migrations" |
 | `tools/gen_030.py` | renders migration 030 from `design/draft_load_types.csv`. Regenerate; never hand-edit the `.sql` |
@@ -433,6 +433,18 @@ mirrors `pf_report.py`). It is read-only over `telemetry_15min_agg`; the kVArh r
 the tenant are constants in the view, so a tariff change is a new migration. `grafReader` has
 SELECT. On dev it returns 43 days from 2026-09-30; on production 347 days from 2025-12-01. Applied on dev, then on
 production on 2026-12-07 with its checks passing. Backup first: `logs/prod/graph_backup_pre070.20261207-093343.dump`.
+
+## Migration 071 (on production since 2026-12-09)
+
+Migration 071 adds five read-only functions to `pq` for the `Device Information` Grafana dashboard,
+for any tenant and device: `is_schneider_pf`, `decode_pf` (the -2..2 register to a signed PF),
+`device_hourly` (hourly kWh, fundamental kVArh, kVArh/kWh and PF, on 070's basis), `device_summary`
+(the stat tiles) and `device_series` (long-format series; raw minutes for ranges up to 12 h inside
+raw retention, 15-minute buckets otherwise). Unlike the view, buckets with no usable DPF are left out
+of kVArh and PF (`dpf_coverage_pct` says how much was covered), and hours under 5% of the window's
+peak get no ratio or PF. `grafReader` has EXECUTE. Applied on dev, then on production on
+2026-12-09: device 94's kWh from `device_hourly` equals `pq.v_kvarh_daily`'s exactly (25,668,544 kWh,
+2025-12-02 to 2026-12-08). Creates functions only, so no backup was taken.
 
 ## Two rules worth not rediscovering
 
